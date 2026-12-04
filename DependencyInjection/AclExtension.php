@@ -19,6 +19,7 @@ use Jul6Art\AclBundle\Security\PermissionContextListener;
 use Jul6Art\AclBundle\Security\PermissionDecisionService;
 use Jul6Art\AclBundle\Security\PermissionDelegationService;
 use Jul6Art\AclBundle\Security\PermissionRouteMap;
+use Jul6Art\AclBundle\Security\PermissionVoter;
 use Jul6Art\AclBundle\Security\TenantResolver;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Console\Command\Command;
@@ -112,6 +113,22 @@ class AclExtension extends Extension implements PrependExtensionInterface
         if (\is_array($storage) && true === ($storage['enabled'] ?? false)) {
             $this->registerStorage($container, $storage);
         }
+
+        $realms = [];
+        $realmSeeders = [];
+        foreach (\is_array($config['storages'] ?? null) ? $config['storages'] : [] as $name => $realm) {
+            if (\is_string($name) && \is_array($realm)) {
+                [$userClass, $decision, $seeder] = $this->registerRealm($container, $name, $realm, $tenantAdminRole);
+                $realms[$userClass] = new Reference($decision);
+                if (null !== $seeder) {
+                    $realmSeeders[$name] = new Reference($seeder);
+                }
+            }
+        }
+        if ([] !== $realms) {
+            $container->getDefinition(PermissionVoter::class)->setArgument('$realms', $realms);
+        }
+        $this->registerSeedCommand($container, $realmSeeders);
     }
 
     /**
@@ -195,12 +212,82 @@ class AclExtension extends Extension implements PrependExtensionInterface
                 $roleClass,
             ])
             ->setPublic(true);
+    }
 
-        if (class_exists(Command::class)) {
-            $container->register(SeedPermissionsCommand::class, SeedPermissionsCommand::class)
-                ->setArguments([new Reference(PermissionSeeder::class)])
-                ->addTag('console.command');
+    /**
+     * A named storage (ADR-0002): its store, provider, reading and decision, its catalog and seed under its name — and
+     * the arguments `PermissionStoreInterface $<name>PermissionStore`, `PermissionCatalogInterface
+     * $<name>PermissionCatalog`, `PermissionSetProviderInterface $<name>PermissionSetProvider` for its application's
+     * services. No resolution of `AclUserInterface`: its override entity declares its own account association.
+     *
+     * @param array<mixed> $realm
+     *
+     * @return array{string, string, string|null} its account class, its decision's id, its seed's id
+     */
+    private function registerRealm(ContainerBuilder $container, string $name, array $realm, string $tenantAdminRole): array
+    {
+        $prefix = 'acl.storage.'.$name;
+        $userClass = self::asString($realm['user_class'] ?? null, '');
+        $roleClass = self::asString($realm['role_permission_class'] ?? null, '');
+
+        $container->register($prefix.'.store', DoctrinePermissionStore::class)
+            ->setArguments([
+                new Reference('doctrine'),
+                $roleClass,
+                self::asString($realm['user_permission_override_class'] ?? null, ''),
+                $userClass,
+                self::asString($realm['role_scope'] ?? null, DoctrinePermissionStore::SCOPE_GLOBAL),
+                self::asString($realm['override_scope'] ?? null, DoctrinePermissionStore::SCOPE_GLOBAL),
+                self::asString($realm['tenant_property'] ?? null, 'organization'),
+            ])
+            ->setPublic(true);
+        $container->registerAliasForArgument($prefix.'.store', PermissionStoreInterface::class, $name.'PermissionStore')->setPublic(true);
+        $container->registerAliasForArgument($prefix.'.store', DoctrinePermissionStore::class, $name.'PermissionStore')->setPublic(true);
+
+        $container->register($prefix.'.provider', DoctrinePermissionSetProvider::class)
+            ->setArguments([
+                new Reference($prefix.'.store'),
+                true === ($realm['role_hierarchy'] ?? false) ? new Reference('security.role_hierarchy') : null,
+            ])
+            ->setPublic(true);
+        $container->registerAliasForArgument($prefix.'.provider', PermissionSetProviderInterface::class, $name.'PermissionSetProvider')->setPublic(true);
+
+        $container->register($prefix.'.read', AclPermissionReadService::class)
+            ->setArguments([new Reference($prefix.'.provider')]);
+        $container->register($prefix.'.decision', PermissionDecisionService::class)
+            ->setArguments([$tenantAdminRole, new Reference($prefix.'.read'), true === ($realm['multi_tenant'] ?? false)])
+            ->setPublic(true);
+
+        $catalog = $realm['catalog'] ?? null;
+        if (!\is_string($catalog) || '' === $catalog) {
+            return [$userClass, $prefix.'.decision', null];
         }
+
+        $container->setAlias($prefix.'.catalog', $catalog)->setPublic(true);
+        $container->registerAliasForArgument($catalog, PermissionCatalogInterface::class, $name.'PermissionCatalog')->setPublic(true);
+        $container->register($prefix.'.seeder', PermissionSeeder::class)
+            ->setArguments([new Reference($prefix.'.store'), new Reference($catalog), new Reference('doctrine'), $roleClass])
+            ->setPublic(true);
+        $container->registerAliasForArgument($prefix.'.seeder', PermissionSeeder::class, $name.'PermissionSeeder')->setPublic(true);
+
+        return [$userClass, $prefix.'.decision', $prefix.'.seeder'];
+    }
+
+    /**
+     * The seed's command, once there is something to seed: the default storage's catalog, or a named storage's.
+     *
+     * @param array<string, Reference> $realmSeeders
+     */
+    private function registerSeedCommand(ContainerBuilder $container, array $realmSeeders): void
+    {
+        $default = $container->hasDefinition(PermissionSeeder::class);
+        if (!class_exists(Command::class) || (!$default && [] === $realmSeeders)) {
+            return;
+        }
+
+        $container->register(SeedPermissionsCommand::class, SeedPermissionsCommand::class)
+            ->setArguments([$default ? new Reference(PermissionSeeder::class) : null, $realmSeeders])
+            ->addTag('console.command');
     }
 
     /**

@@ -190,9 +190,12 @@ final class TestKernel extends Kernel
         // Les implémentations de contrats sont déclarées comme un projet les déclarerait — par
         // alias sur l'interface. C'est ce que le pass de compilation cherche, et un test qui les
         // enregistrerait autrement ne prouverait rien du câblage réel.
+        // Une classe donnée sous son propre nom n'est que déclarée : le catalogue d'un stockage nommé (ADR-0002).
         foreach ($this->contracts as $interface => $class) {
             $container->register($class, $class)->setAutowired(true)->setPublic(true);
-            $container->setAlias($interface, $class)->setPublic(true);
+            if ($interface !== $class) {
+                $container->setAlias($interface, $class)->setPublic(true);
+            }
         }
     }
 

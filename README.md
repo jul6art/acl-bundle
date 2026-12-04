@@ -7,7 +7,7 @@ Symfony ACL bundle
 
 <p align="left">
     <a href="https://opensource.org/licenses/MIT" target="_blank"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License"></a>
-    <img src="https://img.shields.io/static/v1?label=stable&message=v1.4.0&color=0ea5e9" alt="Version">
+    <img src="https://img.shields.io/static/v1?label=stable&message=v1.5.0&color=0ea5e9" alt="Version">
 </p>
 
 Symfony ACL bundle
@@ -174,6 +174,59 @@ acl:
   administrator's column binds them, whether the platform or their tenant unticked it.
 - Off by default: an application keeps its own provider until it turns the key on — two providers
   would compete for the engine.
+
+### Several applications in one kernel: `acl.storages` (1.5)
+
+A platform that hosts applications in its own kernel has several sets of accounts, each with its grid and
+its overrides in its own tables. Next to the default storage, each one is a **named storage** (ADR-0002):
+
+```yaml
+acl:
+    storages:
+        portfolio:
+            user_class: Apps\Portfolio\Entity\Member
+            role_permission_class: Apps\Portfolio\Entity\RolePermission
+            user_permission_override_class: Apps\Portfolio\Entity\PermissionOverride
+            catalog: Apps\Portfolio\Security\PermissionCatalog
+            multi_tenant: false   # its own, not the platform's
+```
+
+Doctrine resolves `AclUserInterface` to one class only, so a named storage's override extends
+`AbstractPermissionOverride` and declares its account itself:
+
+```php
+#[ORM\Entity]
+#[ORM\Table(name: 'permission_override')]
+#[ORM\UniqueConstraint(name: 'uniq_permission_override', columns: ['user_id', 'permission'])]
+class PermissionOverride extends AbstractPermissionOverride
+{
+    use IdTrait;
+
+    #[ORM\ManyToOne(targetEntity: Member::class)]
+    #[ORM\JoinColumn(name: 'user_id', nullable: false, onDelete: 'CASCADE')]
+    private ?Member $user = null;
+
+    public function getUser(): ?AclUserInterface { return $this->user; }
+
+    public function setUser(?AclUserInterface $user): static
+    {
+        if ($user instanceof AclUserInterface && !$user instanceof Member) {
+            throw new \InvalidArgumentException('An override of the portfolio belongs to one of its members.');
+        }
+        $this->user = $user;
+
+        return $this;
+    }
+}
+```
+
+- **The voter decides with the account's storage**: a `Member` by the portfolio's grid and overrides,
+  any other account by the default storage.
+- **Its services, under its name**: `acl.storage.portfolio.store` (`.provider`, `.decision`, `.seeder`,
+  `.catalog`), and the arguments `PermissionStoreInterface $portfolioPermissionStore`,
+  `PermissionSetProviderInterface $portfolioPermissionSetProvider`,
+  `PermissionCatalogInterface $portfolioPermissionCatalog`, `PermissionSeeder $portfolioPermissionSeeder`.
+- **`acl:permissions:seed`** seeds every storage; `--storage=portfolio` (or `default`) one only.
 
 ### Step 2 — configure
 

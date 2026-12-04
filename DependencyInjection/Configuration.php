@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Jul6Art\AclBundle\DependencyInjection;
 
 use Jul6Art\AclBundle\Doctrine\DoctrinePermissionStore;
+use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\BooleanNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\EnumNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\NodeDefinition;
+use Symfony\Component\Config\Definition\Builder\ScalarNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 
@@ -71,53 +76,94 @@ class Configuration implements ConfigurationInterface
                     ->info('kernel.controller priority for the context listener. Must stay negative enough to run after whatever loads the tenant, or the resolver falls back to the client-supplied header.')
                     ->defaultValue(-10)
                 ->end()
-                ->arrayNode('storage')
-                    ->info('The permissions in Doctrine (ADR-0001): the store, the provider the engine reads, the seed. Off by default: an application keeps its own storage until it turns this on — two providers would compete for the engine.')
-                    ->canBeEnabled()
-                    ->children()
-                        ->scalarNode('user_class')
-                            ->info('The application\'s account entity (an AclUserInterface): an override belongs to one, and Doctrine resolves the override\'s account to it.')
-                            ->defaultNull()
+                ->append(self::storage())
+                ->arrayNode('storages')
+                    ->info('Named storages (ADR-0002): one per application mounted in the same kernel, each with its account class, its entities, its catalog. The voter decides with the storage whose user_class the account is; any other account, with the default storage. A named storage\'s override entity extends Doctrine\\AbstractPermissionOverride and declares its own account association, and its entity manager maps Jul6Art\\AclBundle\\Doctrine.')
+                    ->useAttributeAsKey('name')
+                    ->arrayPrototype()
+                        ->children()
+                            ->append(self::storageNodes()['user_class'])
+                            ->append(self::storageNodes()['role_permission_class'])
+                            ->append(self::storageNodes()['user_permission_override_class'])
+                            ->append(self::storageNodes()['catalog'])
+                            ->append(self::storageNodes()['role_scope'])
+                            ->append(self::storageNodes()['override_scope'])
+                            ->append(self::storageNodes()['tenant_property'])
+                            ->append(self::storageNodes()['role_hierarchy'])
+                            ->booleanNode('multi_tenant')
+                                ->info('Whether its accounts belong to tenants: false — its own application has none — drops the decision\'s rule 3 and stops rule 6 from comparing a tenant that can never be resolved.')
+                                ->defaultFalse()
+                            ->end()
                         ->end()
-                        ->scalarNode('role_permission_class')
-                            ->info('The application\'s entity extending Doctrine\\AbstractRolePermission: its table, unique constraint and id.')
-                            ->defaultNull()
-                        ->end()
-                        ->scalarNode('user_permission_override_class')
-                            ->info('The application\'s entity extending Doctrine\\AbstractUserPermissionOverride.')
-                            ->defaultNull()
-                        ->end()
-                        ->scalarNode('catalog')
-                            ->info('The service id (usually the class) of the application\'s PermissionCatalogInterface: the seed\'s defaults, the grid\'s codes. Without it, no seed.')
-                            ->defaultNull()
-                        ->end()
-                        ->enumNode('role_scope')
-                            ->info('global: one grid for everyone. tenant: a tenant\'s row wins over the platform\'s (the row without tenant), granted as refused.')
-                            ->values([DoctrinePermissionStore::SCOPE_GLOBAL, DoctrinePermissionStore::SCOPE_TENANT])
-                            ->defaultValue(DoctrinePermissionStore::SCOPE_GLOBAL)
-                        ->end()
-                        ->enumNode('override_scope')
-                            ->info('global: an override applies everywhere. tenant: it belongs to the account\'s current tenant, and is read there only.')
-                            ->values([DoctrinePermissionStore::SCOPE_GLOBAL, DoctrinePermissionStore::SCOPE_TENANT])
-                            ->defaultValue(DoctrinePermissionStore::SCOPE_GLOBAL)
-                        ->end()
-                        ->scalarNode('tenant_property')
-                            ->info('The tenant association of the application\'s entities, when a scope is tenant.')
-                            ->defaultValue('organization')
-                            ->cannotBeEmpty()
-                        ->end()
-                        ->booleanNode('role_hierarchy')
-                            ->info('true: the roles an account reaches (security.role_hierarchy) grant too. Off by default: where each role\'s defaults are written out in full, turning it on changes decisions.')
-                            ->defaultFalse()
+                        ->validate()
+                            ->ifTrue(static fn (array $storage): bool => null === ($storage['user_class'] ?? null) || null === ($storage['role_permission_class'] ?? null) || null === ($storage['user_permission_override_class'] ?? null))
+                            ->thenInvalid('A named storage (acl.storages) needs user_class, role_permission_class and user_permission_override_class: the store writes those classes, and the voter recognises its accounts by the first.')
                         ->end()
                     ->end()
-                    ->validate()
-                        ->ifTrue(static fn (array $storage): bool => true === ($storage['enabled'] ?? false) && (null === ($storage['user_class'] ?? null) || null === ($storage['role_permission_class'] ?? null) || null === ($storage['user_permission_override_class'] ?? null)))
-                        ->thenInvalid('acl.storage needs user_class, role_permission_class and user_permission_override_class: the store writes those classes.')
-                    ->end()
+                    ->defaultValue([])
                 ->end()
             ->end();
 
         return $treeBuilder;
+    }
+
+    /**
+     * The default storage (ADR-0001): off unless turned on.
+     */
+    private static function storage(): ArrayNodeDefinition
+    {
+        $node = new ArrayNodeDefinition('storage');
+        $children = $node
+            ->info('The permissions in Doctrine (ADR-0001): the store, the provider the engine reads, the seed. Off by default: an application keeps its own storage until it turns this on — two providers would compete for the engine.')
+            ->canBeEnabled()
+            ->children();
+        foreach (self::storageNodes() as $child) {
+            $children->append($child);
+        }
+        $node
+            ->validate()
+                ->ifTrue(static fn (array $storage): bool => true === ($storage['enabled'] ?? false) && (null === ($storage['user_class'] ?? null) || null === ($storage['role_permission_class'] ?? null) || null === ($storage['user_permission_override_class'] ?? null)))
+                ->thenInvalid('acl.storage needs user_class, role_permission_class and user_permission_override_class: the store writes those classes.')
+            ->end();
+
+        return $node;
+    }
+
+    /**
+     * The keys a storage has, the default one's and each named one's.
+     *
+     * @return array<string, NodeDefinition>
+     */
+    private static function storageNodes(): array
+    {
+        return [
+            'user_class' => new ScalarNodeDefinition('user_class')
+                ->info('The application\'s account entity (an AclUserInterface): an override belongs to one, and Doctrine resolves the default storage\'s override account to it.')
+                ->defaultNull(),
+            'role_permission_class' => new ScalarNodeDefinition('role_permission_class')
+                ->info('The application\'s entity extending Doctrine\\AbstractRolePermission: its table, unique constraint and id.')
+                ->defaultNull(),
+            'user_permission_override_class' => new ScalarNodeDefinition('user_permission_override_class')
+                ->info('The application\'s entity extending Doctrine\\AbstractUserPermissionOverride (the default storage) or Doctrine\\AbstractPermissionOverride (a named one).')
+                ->defaultNull(),
+            'catalog' => new ScalarNodeDefinition('catalog')
+                ->info('The service id (usually the class) of the application\'s PermissionCatalogInterface: the seed\'s defaults, the grid\'s codes. Without it, no seed.')
+                ->defaultNull(),
+            'role_scope' => new EnumNodeDefinition('role_scope')
+                ->info('global: one grid for everyone. tenant: a tenant\'s row wins over the platform\'s (the row without tenant), granted as refused.')
+                ->values([DoctrinePermissionStore::SCOPE_GLOBAL, DoctrinePermissionStore::SCOPE_TENANT])
+                ->defaultValue(DoctrinePermissionStore::SCOPE_GLOBAL),
+            'override_scope' => new EnumNodeDefinition('override_scope')
+                ->info('global: an override applies everywhere. tenant: it belongs to the account\'s current tenant, and is read there only.')
+                ->values([DoctrinePermissionStore::SCOPE_GLOBAL, DoctrinePermissionStore::SCOPE_TENANT])
+                ->defaultValue(DoctrinePermissionStore::SCOPE_GLOBAL),
+            'tenant_property' => new ScalarNodeDefinition('tenant_property')
+                ->info('The tenant association of the application\'s entities, when a scope is tenant.')
+                ->defaultValue('organization')
+                ->cannotBeEmpty(),
+            'role_hierarchy' => new BooleanNodeDefinition('role_hierarchy')
+                ->info('true: the roles an account reaches (security.role_hierarchy) grant too. Off by default: where each role\'s defaults are written out in full, turning it on changes decisions.')
+                ->defaultFalse(),
+        ];
     }
 }

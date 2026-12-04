@@ -39,12 +39,19 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  */
 final class PermissionVoter extends Voter
 {
+    /**
+     * @param array<class-string<AclUserInterface>, PermissionDecisionService> $realms the decision of each named storage
+     *                                                                                 (ADR-0002), by its account class:
+     *                                                                                 any other account is decided by
+     *                                                                                 the default one
+     */
     public function __construct(
         private readonly PermissionCodeParser $parser,
         private readonly PermissionDecisionService $decisionService,
         private readonly PermissionContextAccessor $contextAccessor,
         private readonly TenantResolver $tenants,
         private readonly RequestStack $requestStack,
+        private readonly array $realms = [],
     ) {
     }
 
@@ -68,12 +75,24 @@ final class PermissionVoter extends Voter
             return false;
         }
 
-        return $this->decisionService->isGranted(
+        return $this->decisionFor($user)->isGranted(
             user: $user,
             permission: $attribute,
             subject: $subject,
             context: $this->contextAccessor->get() ?? $this->buildFallbackContext($attribute, $user),
         );
+    }
+
+    /** The named storage whose accounts this one is, else the default. */
+    private function decisionFor(AclUserInterface $user): PermissionDecisionService
+    {
+        foreach ($this->realms as $class => $decision) {
+            if ($user instanceof $class) {
+                return $decision;
+            }
+        }
+
+        return $this->decisionService;
     }
 
     private function buildFallbackContext(string $permission, AclUserInterface $actor): ?PermissionContext

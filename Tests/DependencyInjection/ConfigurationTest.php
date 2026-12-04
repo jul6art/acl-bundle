@@ -49,7 +49,33 @@ final class ConfigurationTest extends TestCase
                 'tenant_property' => 'organization',
                 'role_hierarchy' => false,
             ],
+            // ADR-0002: no named storage — the default one serves every account.
+            'storages' => [],
         ], $this->process([]));
+    }
+
+    public function testANamedStorageTakesTheDefaultsOfAStorageAndDecidesWithoutTenantsByDefault(): void
+    {
+        $storages = $this->process([['storages' => ['portfolio' => ['user_class' => 'Member', 'role_permission_class' => 'MemberRole', 'user_permission_override_class' => 'MemberOverride']]]])['storages'];
+        self::assertIsArray($storages);
+        self::assertSame([
+            'user_class' => 'Member',
+            'role_permission_class' => 'MemberRole',
+            'user_permission_override_class' => 'MemberOverride',
+            'catalog' => null,
+            'role_scope' => 'global',
+            'override_scope' => 'global',
+            'tenant_property' => 'organization',
+            'role_hierarchy' => false,
+            'multi_tenant' => false,
+        ], $storages['portfolio']);
+    }
+
+    public function testANamedStorageWithoutItsClassesIsAConfigurationError(): void
+    {
+        $this->expectExceptionMessageIsOrContains('A named storage (acl.storages) needs user_class');
+
+        $this->process([['storages' => ['portfolio' => ['user_class' => 'Member']]]]);
     }
 
     public function testAStorageScopeIsGlobalOrTenant(): void
