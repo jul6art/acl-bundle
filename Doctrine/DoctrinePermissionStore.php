@@ -43,7 +43,7 @@ final readonly class DoctrinePermissionStore implements PermissionStoreInterface
 
     /**
      * @param class-string<AbstractRolePermission>         $rolePermissionClass
-     * @param class-string<AbstractUserPermissionOverride> $overrideClass
+     * @param class-string<AbstractPermissionOverride>     $overrideClass
      * @param class-string<AclUserInterface>               $userClass
      */
     public function __construct(
@@ -73,7 +73,7 @@ final readonly class DoctrinePermissionStore implements PermissionStoreInterface
     public function removeUserOverride(AclUserInterface $target, string $permission): bool
     {
         $existing = $this->findOverride($target, $permission);
-        if (!$existing instanceof AbstractUserPermissionOverride) {
+        if (!$existing instanceof AbstractPermissionOverride) {
             return false;
         }
 
@@ -409,7 +409,7 @@ final readonly class DoctrinePermissionStore implements PermissionStoreInterface
         $this->manager($this->rolePermissionClass)->persist($row);
     }
 
-    private function findOverride(AclUserInterface $user, string $permission): ?AbstractUserPermissionOverride
+    private function findOverride(AclUserInterface $user, string $permission): ?AbstractPermissionOverride
     {
         if (!$user instanceof $this->userClass) {
             return null;
@@ -422,7 +422,7 @@ final readonly class DoctrinePermissionStore implements PermissionStoreInterface
 
         $row = $this->repository($this->overrideClass)->findOneBy($criteria);
 
-        return $row instanceof AbstractUserPermissionOverride ? $row : null;
+        return $row instanceof AbstractPermissionOverride ? $row : null;
     }
 
     private function setOverride(AclUserInterface $user, string $permission, bool $granted): bool
@@ -432,7 +432,7 @@ final readonly class DoctrinePermissionStore implements PermissionStoreInterface
         }
 
         $existing = $this->findOverride($user, $permission);
-        if ($existing instanceof AbstractUserPermissionOverride) {
+        if ($existing instanceof AbstractPermissionOverride) {
             if ($existing->isGranted() === $granted) {
                 return false;
             }

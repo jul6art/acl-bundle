@@ -16,53 +16,26 @@ use Jul6Art\AclBundle\Contract\AclUserInterface;
  *
  * The account targets `AclUserInterface`, which the bundle resolves to `acl.storage.user_class`. The
  * application's entity declares its table, its unique constraint, its id, its tenant association when an
- * override belongs to a tenant (`acl.storage.override_scope: tenant`), its audit attribute.
+ * override belongs to a tenant (`acl.storage.override_scope: tenant`), its audit attribute. A named storage's entity
+ * extends {@see AbstractPermissionOverride} instead, and declares the association itself (ADR-0002).
  */
 #[ORM\MappedSuperclass]
-abstract class AbstractUserPermissionOverride
+abstract class AbstractUserPermissionOverride extends AbstractPermissionOverride
 {
     #[ORM\ManyToOne(targetEntity: AclUserInterface::class)]
     #[ORM\JoinColumn(name: 'user_id', nullable: false, onDelete: 'CASCADE')]
     protected ?AclUserInterface $user = null;
 
-    #[ORM\Column(length: 120)]
-    protected string $permission = '';
-
-    #[ORM\Column]
-    protected bool $granted = true;
-
+    #[\Override]
     public function getUser(): ?AclUserInterface
     {
         return $this->user;
     }
 
+    #[\Override]
     public function setUser(?AclUserInterface $user): static
     {
         $this->user = $user;
-
-        return $this;
-    }
-
-    public function getPermission(): string
-    {
-        return $this->permission;
-    }
-
-    public function setPermission(string $permission): static
-    {
-        $this->permission = $permission;
-
-        return $this;
-    }
-
-    public function isGranted(): bool
-    {
-        return $this->granted;
-    }
-
-    public function setGranted(bool $granted): static
-    {
-        $this->granted = $granted;
 
         return $this;
     }
