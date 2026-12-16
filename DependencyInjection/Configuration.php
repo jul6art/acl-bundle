@@ -34,7 +34,7 @@ class Configuration implements ConfigurationInterface
         $treeBuilder->getRootNode()
             ->children()
                 ->booleanNode('enabled')
-                    ->info('Registers the bundle\'s services. false leaves it installed and inert.')
+                    ->info("Registers the bundle's services. false leaves it installed and inert.")
                     ->defaultTrue()
                 ->end()
                 ->scalarNode('super_admin_role')
@@ -52,7 +52,7 @@ class Configuration implements ConfigurationInterface
                     ->cannotBeEmpty()
                 ->end()
                 ->scalarNode('tenant_header')
-                    ->info('HTTP header a client uses to name the tenant. Should hold the same value as the API bundle\'s api.tenant_header — pass the parameter rather than the literal.')
+                    ->info("HTTP header a client uses to name the tenant. Should hold the same value as the API bundle's api.tenant_header — pass the parameter rather than the literal.")
                     ->defaultValue('X-TENANT')
                     ->cannotBeEmpty()
                 ->end()
@@ -91,7 +91,7 @@ class Configuration implements ConfigurationInterface
                             ->append(self::storageNodes()['tenant_property'])
                             ->append(self::storageNodes()['role_hierarchy'])
                             ->booleanNode('multi_tenant')
-                                ->info('Whether its accounts belong to tenants: false — its own application has none — drops the decision\'s rule 3 and stops rule 6 from comparing a tenant that can never be resolved.')
+                                ->info("Whether its accounts belong to tenants: false — its own application has none — drops the decision's rule 3 and stops rule 6 from comparing a tenant that can never be resolved.")
                                 ->defaultFalse()
                             ->end()
                         ->end()
@@ -138,7 +138,7 @@ class Configuration implements ConfigurationInterface
     {
         return [
             'user_class' => new ScalarNodeDefinition('user_class')
-                ->info('The application\'s account entity (an AclUserInterface): an override belongs to one, and Doctrine resolves the default storage\'s override account to it.')
+                ->info("The application's account entity (an AclUserInterface): an override belongs to one, and Doctrine resolves the default storage's override account to it.")
                 ->defaultNull(),
             'role_permission_class' => new ScalarNodeDefinition('role_permission_class')
                 ->info('The application\'s entity extending Doctrine\\AbstractRolePermission: its table, unique constraint and id.')
@@ -147,22 +147,22 @@ class Configuration implements ConfigurationInterface
                 ->info('The application\'s entity extending Doctrine\\AbstractUserPermissionOverride (the default storage) or Doctrine\\AbstractPermissionOverride (a named one).')
                 ->defaultNull(),
             'catalog' => new ScalarNodeDefinition('catalog')
-                ->info('The service id (usually the class) of the application\'s PermissionCatalogInterface: the seed\'s defaults, the grid\'s codes. Without it, no seed.')
+                ->info("The service id (usually the class) of the application's PermissionCatalogInterface: the seed's defaults, the grid's codes. Without it, no seed.")
                 ->defaultNull(),
             'role_scope' => new EnumNodeDefinition('role_scope')
-                ->info('global: one grid for everyone. tenant: a tenant\'s row wins over the platform\'s (the row without tenant), granted as refused.')
+                ->info("global: one grid for everyone. tenant: a tenant's row wins over the platform's (the row without tenant), granted as refused.")
                 ->values([DoctrinePermissionStore::SCOPE_GLOBAL, DoctrinePermissionStore::SCOPE_TENANT])
                 ->defaultValue(DoctrinePermissionStore::SCOPE_GLOBAL),
             'override_scope' => new EnumNodeDefinition('override_scope')
-                ->info('global: an override applies everywhere. tenant: it belongs to the account\'s current tenant, and is read there only.')
+                ->info("global: an override applies everywhere. tenant: it belongs to the account's current tenant, and is read there only.")
                 ->values([DoctrinePermissionStore::SCOPE_GLOBAL, DoctrinePermissionStore::SCOPE_TENANT])
                 ->defaultValue(DoctrinePermissionStore::SCOPE_GLOBAL),
             'tenant_property' => new ScalarNodeDefinition('tenant_property')
-                ->info('The tenant association of the application\'s entities, when a scope is tenant.')
+                ->info("The tenant association of the application's entities, when a scope is tenant.")
                 ->defaultValue('organization')
                 ->cannotBeEmpty(),
             'role_hierarchy' => new BooleanNodeDefinition('role_hierarchy')
-                ->info('true: the roles an account reaches (security.role_hierarchy) grant too. Off by default: where each role\'s defaults are written out in full, turning it on changes decisions.')
+                ->info("true: the roles an account reaches (security.role_hierarchy) grant too. Off by default: where each role's defaults are written out in full, turning it on changes decisions.")
                 ->defaultFalse(),
         ];
     }

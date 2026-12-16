@@ -72,7 +72,7 @@ final class AclPermissionReadServiceTest extends TestCase
 
         $service->resolveUserOverride($user, 'a:read');
         $provider->setOverride('a:read', true);
-        self::assertNull($service->resolveUserOverride($user, 'a:read'), 'Le cache doit tenir tant qu\'on ne le vide pas.');
+        self::assertNull($service->resolveUserOverride($user, 'a:read'), "Le cache doit tenir tant qu'on ne le vide pas.");
 
         $service->flush($user);
 
@@ -106,7 +106,7 @@ final class AclPermissionReadServiceTest extends TestCase
 
         self::assertNull($service->resolveUserOverride($user, 'a:read'));
         self::assertFalse($service->isGrantedByRole($user, 'b:read'));
-        self::assertSame(0, $provider->overrideCalls, 'Le stockage n\'a rien à dire d\'un utilisateur sans identité.');
+        self::assertSame(0, $provider->overrideCalls, "Le stockage n'a rien à dire d'un utilisateur sans identité.");
     }
 
     // ── Les refus d'un rôle (la borne de l'administrateur de locataire) ──────
@@ -128,7 +128,7 @@ final class AclPermissionReadServiceTest extends TestCase
             self::assertTrue($service->isRefusedToRole($user, 'ROLE_ADMIN', 'permission:read'));
             self::assertFalse($service->isRefusedToRole($user, 'ROLE_ADMIN', 'user:read'), 'Jamais décidée : pas refusée.');
         }
-        self::assertFalse($service->isRefusedToRole($user, 'ROLE_USER', 'permission:read'), 'Le refus est celui d\'un rôle, pas du compte.');
+        self::assertFalse($service->isRefusedToRole($user, 'ROLE_USER', 'permission:read'), "Le refus est celui d'un rôle, pas du compte.");
 
         self::assertSame(2, $provider->refusalCalls, 'Une lecture par rôle demandé.');
     }

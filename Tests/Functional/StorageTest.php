@@ -138,7 +138,7 @@ final class StorageTest extends AbstractFunctionalTestCase
 
         $provider = $container->get(PermissionSetProviderInterface::class);
         self::assertInstanceOf(PermissionSetProviderInterface::class, $provider);
-        self::assertSame(['user.read'], $provider->grantedByRolesFor($this->account(['ROLE_USER'], $acme)), 'The engine reads the account\'s tenant.');
+        self::assertSame(['user.read'], $provider->grantedByRolesFor($this->account(['ROLE_USER'], $acme)), "The engine reads the account's tenant.");
     }
 
     /**
@@ -161,7 +161,7 @@ final class StorageTest extends AbstractFunctionalTestCase
 
         self::assertSame(['invoice.read'], $store->refusedForRoles(['ROLE_ADMIN']));
         self::assertEqualsCanonicalizing(['invoice.read', 'user.update'], $store->refusedForRoles(['ROLE_ADMIN'], $acme));
-        self::assertSame([], $store->refusedForRoles(['ROLE_ADMIN'], $globex), 'Globex\'s own row wins over the platform\'s refusal.');
+        self::assertSame([], $store->refusedForRoles(['ROLE_ADMIN'], $globex), "Globex's own row wins over the platform's refusal.");
 
         $provider = $container->get(PermissionSetProviderInterface::class);
         self::assertInstanceOf(DoctrinePermissionSetProvider::class, $provider);
@@ -205,7 +205,7 @@ final class StorageTest extends AbstractFunctionalTestCase
         // On the platform, the grid grants and takes back.
         $store->saveRoleGrid(['ROLE_USER'], $codes, ['ROLE_USER' => []], null);
         $this->entityManager->flush();
-        self::assertSame([], $store->grantedForRoles(['ROLE_USER'], $acme), 'Acme follows the platform\'s refusal.');
+        self::assertSame([], $store->grantedForRoles(['ROLE_USER'], $acme), "Acme follows the platform's refusal.");
     }
 
     public function testAGridIsSavedInOneReadWhateverItsSize(): void
@@ -239,7 +239,7 @@ final class StorageTest extends AbstractFunctionalTestCase
         self::assertSame(['user.update' => true], $store->overridesFor($ada));
 
         $ada->moveTo($globex);
-        self::assertSame([], $store->overridesFor($ada), 'Acme\'s decision does not follow her to Globex.');
+        self::assertSame([], $store->overridesFor($ada), "Acme's decision does not follow her to Globex.");
         self::assertFalse($store->removeUserOverride($ada, 'user.update'), 'Nor can it be removed from there.');
 
         $ada->moveTo($acme);

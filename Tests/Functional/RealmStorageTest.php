@@ -61,7 +61,7 @@ final class RealmStorageTest extends AbstractFunctionalTestCase
         self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($this->token($member), null, ['portfolio:user:update']), 'Its own override.');
         self::assertSame(['portfolio:user:update' => true], $portfolio->overridesFor($member));
         self::assertSame(1, $this->entityManager->getRepository(MemberPermissionOverride::class)->count([]));
-        self::assertSame(0, $this->entityManager->getRepository(UserPermissionOverride::class)->count([]), 'Nothing written in the other application\'s tables.');
+        self::assertSame(0, $this->entityManager->getRepository(UserPermissionOverride::class)->count([]), "Nothing written in the other application's tables.");
         $default = $container->get(DoctrinePermissionStore::class);
         self::assertInstanceOf(DoctrinePermissionStore::class, $default);
         self::assertSame([], $default->grantedForRoles(['ROLE_USER']), 'The default grid, never seeded, does not move.');

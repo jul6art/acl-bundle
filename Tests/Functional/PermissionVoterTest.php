@@ -68,7 +68,7 @@ final class PermissionVoterTest extends AbstractFunctionalTestCase
         self::assertSame(
             VoterInterface::ACCESS_DENIED,
             $voter->vote($this->token($user), null, ['cms:page:read']),
-            'Une requête d\'API sans tenant nommé doit être refusée, même sans listener.',
+            "Une requête d'API sans tenant nommé doit être refusée, même sans listener.",
         );
     }
 
